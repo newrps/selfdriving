@@ -1,0 +1,27 @@
+status: skipped
+date: 2026-04-23
+scenario: incheon_gangneung
+reason: scheduled-task sandbox is Linux aarch64 with no cargo/rustc and no
+  executable binary (target/release/car_sim is Mach-O arm64 macOS). Cannot
+  run `cargo run -p car_sim --release` here.
+
+environment:
+  uname: Linux claude 6.8.0-106-generic aarch64 GNU/Linux
+  cargo: not installed
+  target/release/car_sim: Mach-O 64-bit arm64 executable (macOS)
+  CLAUDE_CODE_TAGS: lam_session_type:scheduled
+
+verified offline:
+  - scenario file present: car_sim/scenarios/incheon_gangneung.json
+  - scenario schema valid (14 waypoints Incheon→Bupyeong→…→Gangneung)
+  - prior trajectory.csv schema confirmed at car_sim/sim_output_polyline
+
+action_needed:
+  The daily sim task is a no-op in this runtime. Either:
+    (a) move this scheduled task to the user's Mac where cargo lives, or
+    (b) bake a Linux-aarch64 car_sim binary into the repo so the sandbox
+        can exec it without needing a Rust toolchain, or
+    (c) add a bootstrap step to the task that installs rustup + builds
+        once and caches target/ in a persistent volume (cold builds of
+        the workspace pull candle/tract and take ~20 min+; not ideal for
+        a daily job).

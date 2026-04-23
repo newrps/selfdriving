@@ -1,0 +1,37 @@
+# Rust build artifacts
+/target/
+**/target/
+Cargo.lock.bak
+
+# Sim runtime output — logs, learned models, trajectories
+/sim_output/
+**/sim_output/
+**/sim_output_*/
+car_sim/sim_output_polyline/
+
+# Learned model weights (따로 깃허브 LFS 고려)
+*.safetensors
+*.onnx
+
+# Dataset (크기 커서 별도 보관 권장)
+/data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python (import_osm.py 용)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log
+tune.log

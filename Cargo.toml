@@ -1,0 +1,44 @@
+# 자율주행 RC카 - Cargo Workspace
+#
+# 5개 크레이트로 구성:
+#   common         - 공유 타입 (CarState, sensor traits, error types)
+#   car_brain      - 메인 SBC(Pi 5/Jetson) 위 자율주행 뇌
+#   web_control    - WiFi 원격조종 웹 서버 (axum + tokio)
+#   vision         - 카메라 캡처 + CNN 추론 (candle / opencv)
+#   car_sim        - PC에서 돌리는 시뮬레이터 (하드웨어 없이 로직 테스트)
+#
+# esp32_firmware 는 별도 toolchain이 필요해서 워크스페이스 바깥(독립 폴더)에 둠.
+
+[workspace]
+resolver = "2"
+members = [
+    "common",
+    "car_brain",
+    "web_control",
+    "vision",
+    "car_sim",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["selfdriving 프로젝트"]
+license = "MIT"
+rust-version = "1.75"
+
+[workspace.dependencies]
+# 공통 의존성을 한 곳에서 버전 관리
+tokio = { version = "1.40", features = ["full"] }
+serde = { version = "1.0", default-features = true, features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+thiserror = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+heapless = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

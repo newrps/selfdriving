@@ -1,0 +1,40 @@
+[package]
+name = "car_sim"
+version.workspace = true
+edition.workspace = true
+description = "PC에서 돌리는 자동차 시뮬레이터 — 실제 비전 파이프라인을 합성 스테레오로 구동"
+
+[[bin]]
+name = "car_sim"
+path = "src/main.rs"
+
+# 자율 튜너 — car_sim 바이너리를 반복 실행하며 LaneCenterModel knob 을 hill-climb.
+[[bin]]
+name = "auto_improve"
+path = "src/bin/auto_improve.rs"
+
+[dependencies]
+common = { path = "../common" }
+vision = { path = "../vision", default-features = false }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+heapless = { workspace = true }
+
+# 이미지 처리 — vision 과 동일 버전/특성
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# 시나리오 JSON 파싱 (서울-진도 등 폴리라인 트랙)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 실시간 웹 뷰어 — SIM_LIVE=1 일 때만 사용.
+# tiny_http 는 async 없는 간단한 blocking HTTP/1.1 서버. 대시보드 한 장 띄우기 딱 좋음.
+tiny_http = "0.12"
+
+[features]
+# candle 기반 PilotNetStereo 모델을 쓸 때 활성화.
+# 현재는 vision crate 에서 조건부 컴파일 스위치로만 사용.
+# 실제로 학습된 safetensors 를 넣을 준비가 되면 여기에 candle 의존성을 붙인다.
+ml = ["vision/ml"]
+default = []

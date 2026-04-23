@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>🚗 자율주행 RC카 컨트롤</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --accent: #58a6ff;
+    --good: #3fb950;
+    --warn: #f0883e;
+    --bad: #f85149;
+    --text: #e6edf3;
+    --muted: #7d8590;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0; min-height: 100vh;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro", "Noto Sans KR", sans-serif;
+    overscroll-behavior: contain;
+  }
+  header {
+    padding: 12px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid #30363d;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  .status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--bad); display: inline-block; margin-right: 6px;
+    transition: background 0.2s;
+  }
+  .status-dot.connected { background: var(--good); }
+
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+    padding: 12px;
+  }
+  .tel-card {
+    background: var(--panel); border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .tel-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .tel-card .value { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tel-card.warn .value { color: var(--warn); }
+  .tel-card.bad .value { color: var(--bad); }
+
+  .modes {
+    display: flex; gap: 6px; padding: 0 12px 12px;
+    flex-wrap: wrap;
+  }
+  .mode-btn {
+    flex: 1; min-width: 80px;
+    padding: 10px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid #30363d; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px;
+    height: calc(100vh - 320px);
+    min-height: 280px;
+  }
+  .joystick {
+    background: var(--panel); border-radius: 12px;
+    position: relative; overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+  .joystick-label {
+    position: absolute; top: 8px; left: 12px;
+    font-size: 11px; color: var(--muted); text-transform: uppercase;
+  }
+  .joystick-knob {
+    width: 70px; height: 70px; border-radius: 50%;
+    background: var(--accent);
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 4px 12px rgba(88,166,255,0.4);
+    pointer-events: none;
+    transition: background 0.1s;
+  }
+  .joystick.active .joystick-knob { background: #79b8ff; }
+
+  .emergency {
+    margin: 12px;
+    padding: 18px;
+    background: var(--bad); color: white;
+    border: none; border-radius: 12px;
+    font-size: 18px; font-weight: 700;
+    width: calc(100% - 24px);
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(248,81,73,0.4);
+  }
+  .emergency:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚗 RC카 컨트롤</h1>
+  <span><span id="conn-dot" class="status-dot"></span><span id="conn-text">연결 중...</span></span>
+</header>
+
+<div class="telemetry">
+  <div class="tel-card"><div class="label">속도 km/h</div><div class="value" id="t-speed">0.0</div></div>
+  <div class="tel-card"><div class="label">조향 °</div><div class="value" id="t-steer">0</div></div>
+  <div class="tel-card" id="card-batt"><div class="label">배터리 V</div><div class="value" id="t-batt">--</div></div>
+  <div class="tel-card" id="card-temp"><div class="label">모터 °C</div><div class="value" id="t-temp">--</div></div>
+  <div class="tel-card"><div class="label">주행 m</div><div class="value" id="t-odo">0</div></div>
+  <div class="tel-card"><div class="label">비상정지</div><div class="value" id="t-em">0</div></div>
+</div>
+
+<div class="modes">
+  <button class="mode-btn" data-mode="manual">🕹️ 수동</button>
+  <button class="mode-btn" data-mode="lane_follow">🛣️ 차선</button>
+  <button class="mode-btn" data-mode="full_autonomy">🤖 FSD</button>
+  <button class="mode-btn" data-mode="off">⏻ OFF</button>
+</div>
+
+<div class="controls">
+  <div class="joystick" id="js-throttle" data-axis="throttle">
+    <div class="joystick-label">↑ 스로틀 ↓</div>
+    <div class="joystick-knob"></div>
+  </div>
+  <div class="joystick" id="js-steer" data-axis="steering">
+    <div class="joystick-label">← 조향 →</div>
+    <div class="joystick-knob"></div>
+  </div>
+</div>
+
+<button class="emergency" id="emergency-btn">🛑 EMERGENCY STOP</button>
+
+<script>
+let ws = null;
+let reconnectTimer = null;
+let lastCommand = { throttle: 0, steering: 0, mode: null, emergency: false };
+let pendingMode = null;
+
+const dot = document.getElementById('conn-dot');
+const connText = document.getElementById('conn-text');
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/api/ws`);
+
+  ws.onopen = () => {
+    dot.classList.add('connected');
+    connText.textContent = '연결됨';
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  };
+
+  ws.onmessage = (ev) => {
+    try {
+      const s = JSON.parse(ev.data);
+      document.getElementById('t-speed').textContent = s.speed_kmh.toFixed(1);
+      document.getElementById('t-steer').textContent = Math.round(s.steering_deg);
+      document.getElementById('t-batt').textContent  = s.battery_voltage.toFixed(1);
+      document.getElementById('t-temp').textContent  = Math.round(s.motor_temp_c);
+      document.getElementById('t-odo').textContent   = (s.odometer_cm / 100).toFixed(1);
+      document.getElementById('t-em').textContent    = s.emergency_count;
+
+      // 색상 표시
+      const battCard = document.getElementById('card-batt');
+      battCard.classList.remove('warn','bad');
+      if (s.battery_voltage < 10.5) battCard.classList.add('bad');
+      else if (s.battery_voltage < 11.2) battCard.classList.add('warn');
+
+      const tempCard = document.getElementById('card-temp');
+      tempCard.classList.remove('warn','bad');
+      if (s.motor_temp_c > 80) tempCard.classList.add('bad');
+      else if (s.motor_temp_c > 65) tempCard.classList.add('warn');
+
+      // 활성 모드 버튼 표시
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === s.mode);
+      });
+    } catch (e) { console.error(e); }
+  };
+
+  ws.onclose = () => {
+    dot.classList.remove('connected');
+    connText.textContent = '재연결 중...';
+    reconnectTimer = setTimeout(connect, 1000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+function send(cmd) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(cmd));
+  }
+}
+
+// 50Hz로 명령 전송 (현재 조이스틱 + 모드 변경 + 비상)
+setInterval(() => {
+  const c = { ...lastCommand };
+  if (pendingMode) { c.mode = pendingMode; pendingMode = null; }
+  send(c);
+  c.emergency = false; // 한 번만 트리거
+  lastCommand.emergency = false;
+}, 50);
+
+// 모드 버튼
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => { pendingMode = btn.dataset.mode; });
+});
+
+// 비상 정지
+document.getElementById('emergency-btn').addEventListener('click', () => {
+  lastCommand.emergency = true;
+  lastCommand.throttle = 0;
+  lastCommand.steering = 0;
+});
+
+// 조이스틱 (터치/마우스 모두 지원)
+function setupJoystick(el) {
+  const axis = el.dataset.axis; // 'throttle' or 'steering'
+  const knob = el.querySelector('.joystick-knob');
+
+  const setVal = (clientX, clientY) => {
+    const rect = el.getBoundingClientRect();
+    if (axis === 'throttle') {
+      // 세로 = 스로틀. 위로 = 양수
+      const cy = (clientY - rect.top) - rect.height / 2;
+      const norm = -cy / (rect.height / 2);
+      lastCommand.throttle = Math.max(-100, Math.min(100, Math.round(norm * 100)));
+      knob.style.top = `${50 + (-norm * 40)}%`;
+      knob.style.left = '50%';
+    } else {
+      const cx = (clientX - rect.left) - rect.width / 2;
+      const norm = cx / (rect.width / 2);
+      lastCommand.steering = Math.max(-100, Math.min(100, Math.round(norm * 100)));
+      knob.style.left = `${50 + (norm * 40)}%`;
+      knob.style.top = '50%';
+    }
+  };
+
+  const reset = () => {
+    if (axis === 'throttle') lastCommand.throttle = 0; else lastCommand.steering = 0;
+    knob.style.left = '50%'; knob.style.top = '50%';
+    el.classList.remove('active');
+  };
+
+  el.addEventListener('touchstart', e => { el.classList.add('active'); setVal(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchmove',  e => { setVal(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchend',   reset);
+  el.addEventListener('touchcancel',reset);
+
+  let mouseDown = false;
+  el.addEventListener('mousedown', e => { mouseDown = true; el.classList.add('active'); setVal(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', e => { if (mouseDown) setVal(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; reset(); } });
+}
+
+document.querySelectorAll('.joystick').forEach(setupJoystick);
+
+// 키보드 (WASD + 화살표)
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') document.getElementById('emergency-btn').click(); });
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+setInterval(() => {
+  let t = 0, s = 0;
+  if (keys['w'] || keys['arrowup'])    t += 70;
+  if (keys['s'] || keys['arrowdown'])  t -= 70;
+  if (keys['a'] || keys['arrowleft'])  s -= 70;
+  if (keys['d'] || keys['arrowright']) s += 70;
+  if (t !== 0 || s !== 0) {
+    lastCommand.throttle = t;
+    lastCommand.steering = s;
+  }
+}, 30);
+
+connect();
+</script>
+</body>
+</html>

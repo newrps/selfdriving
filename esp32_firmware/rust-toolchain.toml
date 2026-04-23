@@ -1,0 +1,5 @@
+# espup 가 설치한 "esp" 채널 사용 (Xtensa Rust fork)
+# 설치: cargo install espup && espup install
+[toolchain]
+channel = "esp"
+components = ["rust-src"]

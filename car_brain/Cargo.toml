@@ -1,0 +1,31 @@
+[package]
+name = "car_brain"
+version.workspace = true
+edition.workspace = true
+description = "메인 SBC(Pi 5/Jetson) 자율주행 메인 루프"
+
+[[bin]]
+name = "car_brain"
+path = "src/main.rs"
+
+[dependencies]
+common = { path = "../common" }
+vision = { path = "../vision", default-features = false }
+web_control = { path = "../web_control" }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Pi 5 GPIO/UART (Linux ARM)
+[target.'cfg(target_os = "linux")'.dependencies]
+rppal = { version = "0.19", optional = true }
+serialport = { version = "4.3", optional = true }
+
+[features]
+default = ["sim"]
+sim = []                                                   # PC에서 시뮬레이션 모드로 실행
+hardware = ["rppal", "serialport", "vision/camera"]        # 진짜 Pi/Jetson — V4L 스테레오 카메라 포함
+ml = ["vision/ml"]                                         # candle CNN 가중치 로드 (Jetson GPU)

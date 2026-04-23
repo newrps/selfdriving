@@ -1,0 +1,28 @@
+[package]
+name = "vision"
+version.workspace = true
+edition.workspace = true
+description = "카메라 캡처 + CNN 추론 (candle)"
+
+[dependencies]
+common = { path = "../common" }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+serde = { workspace = true }
+
+# 이미지 처리 — 모든 OS 공용
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+# ML 추론 - candle — 모든 OS 공용 (macOS 도 Metal 지원)
+candle-core = { version = "0.7", optional = true }
+candle-nn   = { version = "0.7", optional = true }
+
+# 카메라 (Linux V4L2) — Pi/Jetson 전용
+[target.'cfg(target_os = "linux")'.dependencies]
+v4l = { version = "0.14", optional = true }
+
+[features]
+default = []
+camera  = ["dep:v4l"]
+ml      = ["dep:candle-core", "dep:candle-nn"]
+all     = ["camera", "ml"]

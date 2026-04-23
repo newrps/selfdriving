@@ -1,0 +1,39 @@
+[package]
+name = "esp32_firmware"
+version = "0.1.0"
+edition = "2021"
+description = "ESP32 모터·서보 PWM + Pi UART 수신 — 임베디드 Rust"
+
+# ⚠️  이 크레이트는 워크스페이스 바깥에서 별도 빌드하세요.
+# (ESP32는 xtensa 또는 riscv32 타겟이라 데스크톱 워크스페이스와 함께 빌드되지 않음)
+#
+# 빌드 방법:
+#   cargo install espup
+#   espup install
+#   . $HOME/export-esp.sh
+#   cd esp32_firmware
+#   cargo build --release
+#   espflash flash --monitor target/xtensa-esp32-none-elf/release/esp32_firmware
+
+[[bin]]
+name = "esp32_firmware"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal          = { version = "0.21", features = ["esp32"] }
+esp-backtrace    = { version = "0.14", features = ["esp32", "panic-handler", "exception-handler", "println"] }
+esp-println      = { version = "0.12", features = ["esp32", "log"] }
+embedded-hal     = "1.0"
+embedded-hal-nb  = "1.0"
+nb               = "1.1"
+critical-section = "1.1"
+heapless         = "0.8"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+overflow-checks = false

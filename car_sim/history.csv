@@ -1,0 +1,2 @@
+date,scenario,progress_final,on_track_ratio,lane_err_rms,lane_err_max_abs,run_dir
+2026-04-23,incheon_gangneung,,,,,car_sim/runs/20260423_incheon_gangneung

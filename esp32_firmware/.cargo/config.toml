@@ -1,0 +1,16 @@
+# ESP32 (Xtensa LX6) 타겟 설정
+# espup 가 설치한 toolchain 을 사용합니다. `. $HOME/export-esp.sh` 먼저 실행하세요.
+
+[target.xtensa-esp32-none-elf]
+runner = "espflash flash --monitor"
+rustflags = [
+    # Xtensa LX6 명령어 집합
+    "-C", "link-arg=-Tlinkall.x",
+    "-C", "link-arg=-nostartfiles",
+]
+
+[build]
+target = "xtensa-esp32-none-elf"
+
+[unstable]
+build-std = ["core", "alloc"]
